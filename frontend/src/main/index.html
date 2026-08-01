@@ -173,7 +173,6 @@ button.primary:disabled{opacity:.4;cursor:default}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
-const API_BASE = "http://localhost:8080";
 
 // ---- State ----
 let mode = "click";
@@ -259,12 +258,12 @@ function resetProvinceLayers(){Object.values(provinceLayers).forEach(l=>l.setSty
 // ---- Data ----
 async function loadPlaces(){
   try{
-    const r=await fetch(`${API_BASE}/places`);
+    const r=await fetch(`/places`);
     if(!r.ok)throw new Error(`HTTP ${r.status}`);
     allPlaces=await r.json();
     hideStatus();
   }catch(e){
-    showStatus(`Could not reach the backend at ${API_BASE}. Make sure it's running, then reload.`);
+    showStatus(`Could not reach the backend. Check your connection and reload the page.`);
     console.error(e);
   }
 }
@@ -328,13 +327,13 @@ async function nextProvinceRound(){
   document.getElementById('province-feedback').classList.remove('show','correct','wrong','reveal');
   document.getElementById('province-next-btn').style.display='none';
   try{
-    const r=await fetch(`${API_BASE}/round/province-target`);
+    const r=await fetch(`/round/province-target`);
     if(!r.ok)throw new Error(`HTTP ${r.status}`);
     currentProvinceTarget=await r.json();
     hideStatus();
     updateCursorLabel();
   }catch(e){
-    showStatus(`Could not reach the backend at ${API_BASE}. Make sure it's running, then try again.`);
+    showStatus(`Could not reach the backend. Check your connection and reload the page.`);
     console.error(e);
   }
 }
@@ -347,7 +346,7 @@ map.on('click',async(e)=>{
   if(guessMarker)map.removeLayer(guessMarker);
   guessMarker=L.circleMarker([lat,lng],{radius:7,color:'#2B3A4A',weight:2,fillColor:'#C1572D',fillOpacity:.85}).addTo(map);
   try{
-    const r=await fetch(`${API_BASE}/guess/click`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({placeId:currentPlace.id,guessLat:lat,guessLng:lng})});
+    const r=await fetch(`/guess/click`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({placeId:currentPlace.id,guessLat:lat,guessLng:lng})});
     if(!r.ok)throw new Error(`HTTP ${r.status}`);
     const res=await r.json();
     answerMarker=L.circleMarker([res.correctLat,res.correctLng],{radius:7,color:'#2B3A4A',weight:2,fillColor:'#F3EEE2',fillOpacity:.95}).addTo(map);
@@ -361,7 +360,7 @@ map.on('click',async(e)=>{
     sessionRounds++;sessionScore+=res.score;updateStats();
     document.getElementById('next-btn').style.display='inline-block';
   }catch(err){
-    showStatus(`Could not reach the backend at ${API_BASE}. Make sure it's running, then try again.`);
+    showStatus(`Could not reach the backend. Check your connection and reload the page.`);
     console.error(err);roundActive=true;
   }
 });
@@ -373,7 +372,7 @@ async function handleProvinceClick(name){
   if(provinceWrongNames.has(name))return;
   isProcessingGuess=true;
   try{
-    const r=await fetch(`${API_BASE}/guess/province`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({placeId:currentProvinceTarget.placeId,guessedProvince:name})});
+    const r=await fetch(`/guess/province`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({placeId:currentProvinceTarget.placeId,guessedProvince:name})});
     if(!r.ok)throw new Error(`HTTP ${r.status}`);
     const res=await r.json();hideStatus();
     if(res.isCorrect){
@@ -398,7 +397,7 @@ async function handleProvinceClick(name){
       }
     }
   }catch(err){
-    showStatus(`Could not reach the backend at ${API_BASE}. Make sure it's running, then try again.`);
+    showStatus(`Could not reach the backend. Check your connection and reload the page.`);
     console.error(err);
   }finally{isProcessingGuess=false}
 }
@@ -553,7 +552,7 @@ function showLocator(place){
     L.geoJSON(NL_OUTLINE,{style:{fillColor:'#6B9E73',fillOpacity:1,color:'#3F5C45',weight:1.5}}).addTo(locatorMap);
     L.geoJSON(NL_PROVINCES,{style:{fillOpacity:0,color:'#3F5C45',weight:1,dashArray:'4,4'}}).addTo(locatorMap);
   }
-  fetch(`${API_BASE}/place/${place.id}`)
+  fetch(`/place/${place.id}`)
     .then(r=>r.ok?r.json():Promise.reject(r.status))
     .then(data=>{
       if(locatorMarker)locatorMap.removeLayer(locatorMarker);
