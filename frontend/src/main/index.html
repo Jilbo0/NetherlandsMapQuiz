@@ -274,6 +274,8 @@ let currentAlphaHighlight = null;
 // Preferences
 let currentLang = (function(){ try{ return localStorage.getItem('plaatsen-lang') || 'en'; }catch(e){ return 'en'; } })();
 let satelliteOn = (function(){ try{ return localStorage.getItem('plaatsen-satellite') === '1'; }catch(e){ return false; } })();
+let lastClickResult = null;
+let lastProvFeedback = null;
 
 // ---- i18n ----
 const I18N = {
@@ -313,10 +315,10 @@ const I18N = {
     provFeedbackReveal: prov => `The answer was ${prov}. Click it on the map to continue.`,
     aboutEyebrow: 'About',
     aboutTitle: 'About this project',
-    aboutText: 'Placeholder — replace with a short description of the project, why you built it, and what it does.',
+    aboutText: 'This application is a geography quiz tool designed to help you learn the locations of populated places in the Netherlands. Inspired by tools like Seterra and GeoGuessr, it provides an interactive experience for mapping and identifying Dutch towns and cities.',
     aboutInfoHeading: 'General information',
-    aboutInfoText: 'Placeholder — add details about the data sources, how scoring works, or anything else worth mentioning here.',
-    aboutFootnote: 'Placeholder footnote text.'
+    aboutInfoText: 'The backend is built with Ktor and Netty (tools for running a web server in Kotlin) and uses Jackson to convert data to and from JSON. To find the coordinates of each place, it calls the Nominatim geocoding service (part of OpenStreetMap). This includes rate limiting so it doesn\'t send requests too fast, plus some quality checks to make sure the locations it finds are actually correct.',
+    aboutFootnote: 'Last update: August 1, 2026'
   },
   nl: {
     appSub: 'Nederlandse plaatsen trainer',
@@ -354,10 +356,10 @@ const I18N = {
     provFeedbackReveal: prov => `Het juiste antwoord was ${prov}. Klik erop om verder te gaan.`,
     aboutEyebrow: 'Over',
     aboutTitle: 'Over dit project',
-    aboutText: 'Placeholder — vervang dit door een korte beschrijving van het project, waarom je het gemaakt hebt en wat het doet.',
+    aboutText: 'Deze applicatie is een geografiequiztool die je helpt de locaties van bevolkte gebieden in Nederland te leren kennen. Geïnspireerd door tools als Seterra en GeoGuessr biedt het een interactieve ervaring voor het in kaart brengen en identificeren van Nederlandse steden en dorpen.',
     aboutInfoHeading: 'Algemene informatie',
-    aboutInfoText: 'Placeholder — voeg hier details toe over de databronnen, hoe de score werkt, of iets anders dat het vermelden waard is.',
-    aboutFootnote: 'Placeholder voettekst.'
+    aboutInfoText: 'De backend is gebouwd met Ktor en Netty (hulpmiddelen om een webserver in Kotlin te draaien) en gebruikt Jackson om data om te zetten naar en van JSON. Om de coördinaten van elke plaats te vinden, roept het de Nominatim geocoding-service aan (onderdeel van OpenStreetMap). Dit gebeurt met een ingebouwde snelheidsbeperking, zodat er niet te snel verzoeken worden verstuurd, plus een aantal kwaliteitscontroles om te zorgen dat de gevonden locaties ook echt kloppen.',
+    aboutFootnote: 'Laatste update: 1 augustus 2026'
   }
 };
 function t(key, ...args){
@@ -370,6 +372,8 @@ function applyLanguage(){
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
   document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
   if(mode==='list') renderPlacesList(document.getElementById('places-search').value);
+  if(lastClickResult) renderClickFeedback(lastClickResult);
+  if(lastProvFeedback) showProvFeedback(lastProvFeedback.cls, lastProvFeedback.key, lastProvFeedback.arg);
 }
 
 // ---- Toggle switches (satellite / language) ----
@@ -516,6 +520,7 @@ function setMode(newMode){
     resetProvinceLayers();
     provinceRevealed=false;provinceRevealedCorrectName=null;
     provinceWrongNames=new Set();provinceWrongTries=0;isProcessingGuess=false;
+    lastProvFeedback=null;
     document.getElementById('province-feedback').classList.remove('show','correct','wrong','reveal');
     document.getElementById('province-next-btn').style.display='none';
   }
@@ -559,6 +564,7 @@ applyLanguage();
 // ---- Round flow ----
 async function nextRound(){
   clearMapMarkers();
+  lastClickResult=null;
   document.getElementById('feedback').classList.remove('show','correct','close','wrong');
   document.getElementById('next-btn').style.display='none';
   roundActive=true;
@@ -566,6 +572,7 @@ async function nextRound(){
     if(allPlaces.length===0){await loadPlaces()}
     if(allPlaces.length===0)return;
     currentPlace=allPlaces[Math.floor(Math.random()*allPlaces.length)];
+    document.getElementById('prompt-name').removeAttribute('data-i18n');
     document.getElementById('prompt-name').textContent=currentPlace.name;
     document.getElementById('prompt-province').textContent='';
   }else if(mode==='province'){
@@ -578,6 +585,7 @@ async function nextProvinceRound(){
   resetProvinceLayers();
   provinceWrongTries=0;provinceWrongNames=new Set();
   provinceRevealed=false;provinceRevealedCorrectName=null;
+  lastProvFeedback=null;
   document.getElementById('province-feedback').classList.remove('show','correct','wrong','reveal');
   document.getElementById('province-next-btn').style.display='none';
   try{
@@ -593,6 +601,14 @@ async function nextProvinceRound(){
 }
 
 // ---- Click mode ----
+function renderClickFeedback(res){
+  const el=document.getElementById('feedback');
+  el.classList.remove('correct','close','wrong');
+  let cls=res.score>=4000?'correct':res.score>=1500?'close':'wrong';
+  el.classList.add(cls,'show');
+  const provLine=res.clickedProvince?t('feedbackClickedProvince',res.clickedProvince):t('feedbackClickedOutside');
+  el.innerHTML=`<div class="score-row"><span class="big">${res.score}</span><span class="label">${t('feedbackPoints')}</span></div><div>${t('feedbackAway',res.correctName,res.distanceKm)}</div><div style="margin-top:4px">${provLine}</div>`;
+}
 map.on('click',async(e)=>{
   if(mode!=='click'||!roundActive||!currentPlace)return;
   roundActive=false;
@@ -605,12 +621,8 @@ map.on('click',async(e)=>{
     const res=await r.json();
     answerMarker=L.circleMarker([res.correctLat,res.correctLng],{radius:7,color:'#2B3A4A',weight:2,fillColor:'#F3EEE2',fillOpacity:.95}).addTo(map);
     answerLine=L.polyline([[lat,lng],[res.correctLat,res.correctLng]],{color:'#2B3A4A',weight:1.5,dashArray:'4 5',opacity:.6}).addTo(map);
-    const el=document.getElementById('feedback');
-    el.classList.remove('correct','close','wrong');
-    let cls=res.score>=4000?'correct':res.score>=1500?'close':'wrong';
-    el.classList.add(cls,'show');
-    const provLine=res.clickedProvince?t('feedbackClickedProvince',res.clickedProvince):t('feedbackClickedOutside');
-    el.innerHTML=`<div class="score-row"><span class="big">${res.score}</span><span class="label">${t('feedbackPoints')}</span></div><div>${t('feedbackAway',res.correctName,res.distanceKm)}</div><div style="margin-top:4px">${provLine}</div>`;
+    lastClickResult=res;
+    renderClickFeedback(res);
     sessionRounds++;sessionScore+=res.score;updateStats();
     document.getElementById('next-btn').style.display='inline-block';
   }catch(err){
@@ -634,7 +646,7 @@ async function handleProvinceClick(name){
       if(provinceWrongTries===0)provinceStatFirstTry++;
       updateProvinceStats();
       provinceLayers[name]&&provinceLayers[name].setStyle(PROV_CORRECT);
-      showProvFeedback('correct',t('provFeedbackCorrect',res.correctProvince));
+      showProvFeedback('correct','provFeedbackCorrect',res.correctProvince);
       roundActive=false;isProcessingGuess=false;
       setTimeout(()=>nextProvinceRound(),700);return;
     }else{
@@ -644,10 +656,10 @@ async function handleProvinceClick(name){
         provinceRevealed=true;provinceRevealedCorrectName=res.correctProvince;
         provinceStatRounds++;updateProvinceStats();
         provinceLayers[res.correctProvince]&&provinceLayers[res.correctProvince].setStyle(PROV_REVEAL);
-        showProvFeedback('reveal',t('provFeedbackReveal',res.correctProvince));
+        showProvFeedback('reveal','provFeedbackReveal',res.correctProvince);
         document.getElementById('province-next-btn').style.display='inline-block';
       }else{
-        showProvFeedback('wrong',t('provFeedbackWrong'));
+        showProvFeedback('wrong','provFeedbackWrong');
       }
     }
   }catch(err){
@@ -656,11 +668,12 @@ async function handleProvinceClick(name){
   }finally{isProcessingGuess=false}
 }
 
-function showProvFeedback(cls,msg){
+function showProvFeedback(cls,key,arg){
+  lastProvFeedback={cls,key,arg};
   const el=document.getElementById('province-feedback');
   el.classList.remove('correct','wrong','reveal');
   el.classList.add(cls,'show');
-  el.textContent=msg;
+  el.textContent=t(key,arg);
 }
 function updateProvinceStats(){
   document.getElementById('province-stat-rounds').textContent=provinceStatRounds;
