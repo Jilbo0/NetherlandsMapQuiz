@@ -268,7 +268,7 @@ let provinceLayers = {};
 let provinceStatRounds = 0, provinceStatCorrect = 0, provinceStatFirstTry = 0;
 
 // Locator
-let locatorMap = null, locatorMarker = null, locatorOutlineLayer = null, locatorSatelliteLayer = null;
+let locatorMap = null, locatorMarker = null, locatorOutlineLayer = null, locatorSatelliteLayer = null, locatorSatelliteMask = null;
 let currentAlphaHighlight = null;
 
 // Preferences
@@ -413,6 +413,23 @@ const map = L.map('map',{center:[52.2,5.4],zoom:8,minZoom:7,maxZoom:12,maxBounds
 const SATELLITE_TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 function makeSatelliteLayer(){ return L.tileLayer(SATELLITE_TILE_URL,{maxZoom:19,attribution:''}); }
 const mainSatelliteLayer = makeSatelliteLayer();
+// Mask that hides satellite imagery outside the Netherlands, using the same
+// outline shape as the flat view so the country border stays identical.
+const WORLD_MASK_RING = [[-90,-180],[-90,180],[90,180],[90,-180]];
+function extractCountryHoleRings(geojson){
+  const rings = [];
+  geojson.features.forEach(f=>{
+    const geom = f.geometry;
+    const polys = geom.type==='MultiPolygon' ? geom.coordinates : [geom.coordinates];
+    polys.forEach(poly=>{ rings.push(poly[0].map(([lng,lat])=>[lat,lng])); });
+  });
+  return rings;
+}
+const COUNTRY_HOLE_RINGS = extractCountryHoleRings(NL_OUTLINE);
+function makeSatelliteMask(){
+  return L.polygon([WORLD_MASK_RING, ...COUNTRY_HOLE_RINGS], {stroke:false,fillColor:'#CFE0DC',fillOpacity:0,interactive:false});
+}
+const mainSatelliteMask = makeSatelliteMask().addTo(map);
 const outlineLayer = L.geoJSON(NL_OUTLINE,{style:{fillColor:'#6B9E73',fillOpacity:1,color:'#3F5C45',weight:1.5}}).addTo(map);
 
 L.geoJSON(NL_PROVINCES,{
@@ -460,6 +477,7 @@ function applySatellite(){
   }else if(map.hasLayer(mainSatelliteLayer)){
     map.removeLayer(mainSatelliteLayer);
   }
+  mainSatelliteMask.setStyle({fillOpacity: satelliteOn?1:0});
   outlineLayer.setStyle({fillOpacity: satelliteOn?0:1});
 
   if(locatorMap && locatorOutlineLayer){
@@ -469,6 +487,7 @@ function applySatellite(){
     }else if(locatorSatelliteLayer && locatorMap.hasLayer(locatorSatelliteLayer)){
       locatorMap.removeLayer(locatorSatelliteLayer);
     }
+    if(locatorSatelliteMask) locatorSatelliteMask.setStyle({fillOpacity: satelliteOn?1:0});
     locatorOutlineLayer.setStyle({fillOpacity: satelliteOn?0:1});
   }
 }
@@ -784,6 +803,7 @@ function showLocator(place){
   document.getElementById('locator-overlay').classList.add('show');
   if(!locatorMap){
     locatorMap=L.map('locator-map',{center:[52.2,5.4],zoom:8,zoomControl:true,attributionControl:false});
+    locatorSatelliteMask=makeSatelliteMask().addTo(locatorMap);
     locatorOutlineLayer=L.geoJSON(NL_OUTLINE,{style:{fillColor:'#6B9E73',fillOpacity:1,color:'#3F5C45',weight:1.5}}).addTo(locatorMap);
     L.geoJSON(NL_PROVINCES,{style:{fillOpacity:0,color:'#3F5C45',weight:1,dashArray:'4,4'}}).addTo(locatorMap);
     applySatellite();
