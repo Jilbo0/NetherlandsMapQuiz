@@ -59,7 +59,7 @@ function setMode(newMode){
     document.getElementById('hint-text').textContent=t('hintClick');
     document.getElementById('prompt-eyebrow').textContent=t('promptEyebrowFind');
   }
-  if(isQuiz)nextRound();
+  if(isQuiz)void nextRound();
 }
 
 

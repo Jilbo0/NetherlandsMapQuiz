@@ -3,6 +3,7 @@
 // jump sidebar) and the locator modal it opens.
 // Depends on: js/state.js, js/i18n.js, js/map.js
 // ============================================================
+// noinspection TypeScriptUMDGlobal,JSUnresolvedReference,JSUndeclaredVariable
 
 // ---- Places list ----
 
@@ -114,6 +115,7 @@ function showLocator(place){
   if(!locatorMap){
     locatorMap=L.map('locator-map',{center:[52.2,5.4],zoom:8,zoomControl:true,attributionControl:false});
     locatorSatelliteMask=makeSatelliteMask().addTo(locatorMap);
+    // noinspection JSUnresolvedReference,TypeScriptUMDGlobal
     locatorOutlineLayer=L.geoJSON(NL_OUTLINE,{style:{fillColor:'#6B9E73',fillOpacity:1,color:'#3F5C45',weight:1.5}}).addTo(locatorMap);
     L.geoJSON(NL_PROVINCES,{style:{fillOpacity:0,color:'#3F5C45',weight:1,dashArray:'4,4'}}).addTo(locatorMap);
     applySatellite();

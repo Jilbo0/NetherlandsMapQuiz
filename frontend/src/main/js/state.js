@@ -25,7 +25,6 @@ let provinceStatRounds = 0, provinceStatCorrect = 0, provinceStatFirstTry = 0;
 
 // Locator
 let locatorMap = null, locatorMarker = null, locatorOutlineLayer = null, locatorSatelliteLayer = null, locatorSatelliteMask = null;
-let currentAlphaHighlight = null;
 
 // Preferences
 let currentLang = (function(){ try{ return localStorage.getItem('plaatsen-lang') || 'en'; }catch(e){ return 'en'; } })();

@@ -3,6 +3,7 @@
 // mask, the province layer, and satellite-toggle logic.
 // Depends on: js/data/nl-geo.js, js/state.js
 // ============================================================
+// noinspection TypeScriptUMDGlobal,JSUnresolvedReference
 
 // ---- Map init ----
 // maxBoundsViscosity:1 makes the bounds a hard wall instead of an elastic
@@ -11,13 +12,34 @@
 // far enough for the world outside the satellite mask to become visible.
 // A viscosity of 1 stops the drag right at the boundary, so the mask never
 // needs to cover anything beyond what's already rendered.
-const map = L.map('map',{center:[52.2,5.4],zoom:8,minZoom:7,maxZoom:12,maxBounds:[[50.0,2.5],[54.5,8.0]],maxBoundsViscosity:1.0,zoomControl:true,attributionControl:false});
+const MAX_BOUNDS = [[50.0,2.5],[54.5,8.0]];
+const map = L.map('map',{center:[52.2,5.4],zoom:8,minZoom:7,maxZoom:12,maxBounds:MAX_BOUNDS,maxBoundsViscosity:1.0,zoomControl:true,attributionControl:false});
 const SATELLITE_TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 function makeSatelliteLayer(){ return L.tileLayer(SATELLITE_TILE_URL,{maxZoom:19,attribution:''}); }
 const mainSatelliteLayer = makeSatelliteLayer();
 // Mask that hides satellite imagery outside the Netherlands, using the same
 // outline shape as the flat view so the country border stays identical.
-const WORLD_MASK_RING = [[-90,-180],[-90,180],[90,180],[90,-180]];
+//
+// The outer ring used to span the entire globe. That works at low zoom, but
+// at high zoom the polygon's pixel size becomes enormous (1M+ px wide), and
+// Leaflet doesn't fully recompute vector paths while you're actively
+// dragging. It just shifts the already-drawn shape with a cheap CSS
+// transform, then does a real redraw once you release the mouse. A
+// planet-sized path can't reliably keep up with that during a fast/zoomed-in
+// drag, so a sliver of unmasked map could flash through until the
+// release-triggered redraw caught up.
+//
+// Since maxBounds + maxBoundsViscosity already make it physically impossible
+// to pan outside a small box around the Netherlands, the mask only needs to
+// cover that box plus a generous buffer — not the whole world. A modestly
+// sized polygon redraws fast enough to track the drag in real time.
+const MASK_PADDING_DEG = 15; // degrees of buffer beyond maxBounds, in every direction
+const WORLD_MASK_RING = [
+  [MAX_BOUNDS[0][0]-MASK_PADDING_DEG, MAX_BOUNDS[0][1]-MASK_PADDING_DEG],
+  [MAX_BOUNDS[1][0]+MASK_PADDING_DEG, MAX_BOUNDS[0][1]-MASK_PADDING_DEG],
+  [MAX_BOUNDS[1][0]+MASK_PADDING_DEG, MAX_BOUNDS[1][1]+MASK_PADDING_DEG],
+  [MAX_BOUNDS[0][0]-MASK_PADDING_DEG, MAX_BOUNDS[1][1]+MASK_PADDING_DEG],
+];
 function extractCountryHoleRings(geojson){
   const rings = [];
   geojson.features.forEach(f=>{
@@ -57,7 +79,7 @@ L.geoJSON(NL_PROVINCES,{
     layer.on('click',(e)=>{
       if(mode!=='province'||!roundActive)return;
       L.DomEvent.stopPropagation(e);
-      handleProvinceClick(name);
+      void handleProvinceClick(name); // fire-and-forget: it handles its own errors internally
     });
   }
 }).addTo(map);

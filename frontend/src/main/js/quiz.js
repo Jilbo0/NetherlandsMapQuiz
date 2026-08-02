@@ -5,6 +5,7 @@
 // (js/ui.js must load first — nextProvinceRound() calls
 // updateCursorLabel(), which lives in ui.js)
 // ============================================================
+// noinspection TypeScriptUMDGlobal,ExceptionCaughtLocallyJS,JSUndeclaredVariable,JSValidateTypes,ES6MissingAwait,JSUnresolvedReference
 
 // ---- Data ----
 // ---- Data ----
@@ -107,7 +108,7 @@ async function handleProvinceClick(name){
       provinceLayers[name]&&provinceLayers[name].setStyle(PROV_CORRECT);
       showProvFeedback('correct','provFeedbackCorrect',res.correctProvince);
       roundActive=false;isProcessingGuess=false;
-      setTimeout(()=>nextProvinceRound(),700);return;
+      setTimeout(()=>nextProvinceRound(),700);
     }else{
       provinceWrongTries++;provinceWrongNames.add(name);
       provinceLayers[name]&&provinceLayers[name].setStyle(PROV_WRONG);

@@ -1,4 +1,4 @@
-    // Netherlands outline and province boundary GeoJSON data.
+// Netherlands outline and province boundary GeoJSON data.
 // Source: cartomap/nl, derived from Kadaster.nl via CBS.
 // Embedded directly so the map shape renders with no extra network request.
 

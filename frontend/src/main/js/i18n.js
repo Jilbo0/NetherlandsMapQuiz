@@ -4,6 +4,7 @@
 // ============================================================
 
 // ---- i18n ----
+// noinspection JSUnusedGlobalSymbols
 const I18N = {
   en: {
     appTitle: "Places in the Netherlands",
